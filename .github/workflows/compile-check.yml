@@ -1,7 +1,7 @@
-name: compile check (iOS Simulator, unsigned)
+name: build unsigned iOS IPA (hosted macOS)
 
-# 只做编译验证：GitHub 托管的 macOS 上跑模拟器编译，不签名、不出包。
-# 用来确认代码能编过（Xcode 版本以 runner 自带为准）。
+# 在 GitHub 托管的 macOS 上构建「未签名真机 IPA」，不需要苹果电脑、也不需要签名证书。
+# 产物 ios-unsigned-ipa 可在 Actions 页面下载，再用 Sideloadly / 巨魔等工具自签安装。
 
 on:
   workflow_dispatch:
@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  ios-compile:
-    name: xcodebuild iOS Simulator (unsigned)
+  ios-package:
+    name: xcodebuild device (unsigned) + IPA
     runs-on: macos-15
     timeout-minutes: 90
     steps:
@@ -24,7 +24,7 @@ jobs:
       - name: Show toolchain
         run: |
           xcodebuild -version
-          xcrun --sdk iphonesimulator --show-sdk-version
+          xcrun --sdk iphoneos --show-sdk-version
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -32,24 +32,46 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Build (simulator, no signing)
+      - name: Build (device, Release, unsigned)
         run: |
           set -o pipefail
           xcodebuild \
             -project STV.xcodeproj \
             -scheme STV \
-            -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build 2>&1 | tee "$RUNNER_TEMP/build.log" | tail -n 300
+            build 2>&1 | tee "$RUNNER_TEMP/device.log" | tail -n 300
 
-      - name: Upload build log
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/STV.app"
+          test -d "$APP"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist" || true
+          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist" || true
+          rm -rf "$RUNNER_TEMP/pkg" && mkdir -p "$RUNNER_TEMP/pkg/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/pkg/Payload/"
+          cd "$RUNNER_TEMP/pkg"
+          zip -qry "$RUNNER_TEMP/STV-unsigned.ipa" Payload
+          ls -lh "$RUNNER_TEMP/STV-unsigned.ipa"
+
+      - name: Upload IPA
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-unsigned-ipa
+          path: ${{ runner.temp }}/STV-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: compile-log
-          path: ${{ runner.temp }}/build.log
+          name: ios-build-logs
+          path: ${{ runner.temp }}/device.log
           if-no-files-found: ignore
