@@ -30,6 +30,7 @@ struct HomeView: View {
     @State private var headerSpan: VSpan?
     @State private var safeSpan: VSpan?
     @State private var showChannels = false
+    @State private var showSourcePicker = false
     @State private var novelSearching = false
     @State private var reorderingSources = false
     @State private var draggingSourceRow = false
@@ -204,6 +205,7 @@ struct HomeView: View {
         .dsAmbient(visible: !pinned)
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showChannels, onDismiss: { reorderingSources = false; draggingSourceRow = false }) { channelPanel }
+        .sheet(isPresented: $showSourcePicker) { sourcePickerSheet }
         .sheet(item: $editingFolder) { f in
             HomeFolderEditorSheet(initialFolder: f, allSources: manageableSources) { saved in
                 gate.updateFolder(saved)
@@ -351,6 +353,17 @@ struct HomeView: View {
             if layout.useRail {
                 HStack(spacing: 12) {
                     topChannelBar
+                    Button { showSourcePicker = true } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "square.stack.3d.up.fill").font(.system(size: 12.5, weight: .semibold))
+                                .foregroundStyle(STVTheme.accent)
+                            Text("\(sources.count)").font(.system(size: 13.5, weight: .semibold, design: .monospaced))
+                        }
+                        .foregroundStyle(STVTheme.text)
+                        .padding(.horizontal, 12).frame(height: 38).contentShape(Capsule())
+                        .ymControlSurface(Capsule(style: .continuous), floating: true)
+                    }
+                    .buttonStyle(GlassPress()).accessibilityLabel("切换片源").accessibilityIdentifier("home.sourcepicker")
                     Button { showChannels = true } label: {
                         HStack(spacing: 5) {
                             Image(systemName: "line.3.horizontal.decrease").font(.system(size: 12.5, weight: .semibold))
@@ -393,6 +406,17 @@ struct HomeView: View {
                         }
                         .buttonStyle(GlassPress()).accessibilityLabel("搜索").accessibilityIdentifier("home.search")
                     }
+                    Button { showSourcePicker = true } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "square.stack.3d.up.fill").font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(STVTheme.accent)
+                            Text("\(sources.count)").font(.system(size: 13.5, weight: .semibold, design: .monospaced))
+                        }
+                        .foregroundStyle(STVTheme.text)
+                        .padding(.horizontal, 12).frame(height: 42).contentShape(Capsule())
+                        .ymControlSurface(Capsule(style: .continuous), floating: true)
+                    }
+                    .buttonStyle(GlassPress()).accessibilityLabel("切换片源").accessibilityIdentifier("home.sourcepicker")
                     Button { showChannels = true } label: {
                         HStack(spacing: 5) {
                             Image(systemName: "line.3.horizontal.decrease").font(.system(size: 13, weight: .semibold))
@@ -808,6 +832,38 @@ struct HomeView: View {
             )
         }
         .buttonStyle(PressScale(scale: 0.98))
+    }
+
+    // MARK: 切换片源面板
+
+    private var sourcePickerSections: [HomeSourcePickerSheet.Section] {
+        let grouped = Dictionary(grouping: sources, by: { channelBucket(for: $0) })
+        return HomeChannelBucket.allCases.compactMap { bucket in
+            guard let items = grouped[bucket], !items.isEmpty else { return nil }
+            return HomeSourcePickerSheet.Section(
+                id: bucket.rawValue,
+                title: bucket.label,
+                icon: bucket.icon,
+                tint: bucket.tint,
+                soft: bucket.soft,
+                items: items
+            )
+        }
+    }
+
+    private var sourcePickerSheet: some View {
+        HomeSourcePickerSheet(sections: sourcePickerSections, current: source) { picked in
+            showSourcePicker = false
+            if !visited.contains(picked) { visited.insert(picked) }
+            guard source != picked else { return }
+            if #available(iOS 17.0, *) {
+                source = picked
+            } else {
+                withAnimation(DS.motion(DS.select, reduce: reduceMotion)) {
+                    source = picked
+                }
+            }
+        }
     }
 
     private var channelPanel: some View {
