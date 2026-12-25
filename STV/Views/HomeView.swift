@@ -352,7 +352,7 @@ struct HomeView: View {
         VStack(spacing: 0) {
             if layout.useRail {
                 HStack(spacing: 12) {
-                    topChannelBar
+                    Spacer(minLength: 0)
                     Button { showSourcePicker = true } label: {
                         HStack(spacing: 5) {
                             Image(systemName: "square.stack.3d.up.fill").font(.system(size: 12.5, weight: .semibold))
@@ -377,6 +377,7 @@ struct HomeView: View {
                     .buttonStyle(GlassPress()).accessibilityLabel("筛选与全部频道").accessibilityIdentifier("home.filter")
                     .padding(.trailing, layout.pagePadding)
                 }
+                .padding(.leading, layout.pagePadding)
                 .padding(.top, 6)
                 if let activeFolderEntry {
                     folderMemberBar(folder: activeFolderEntry.folder, members: activeFolderEntry.members)
@@ -443,8 +444,6 @@ struct HomeView: View {
                     }
                 }
                 .padding(.horizontal, layout.pagePadding)
-                topChannelBar
-                    .padding(.top, 10)
                 if let activeFolderEntry {
                     folderMemberBar(folder: activeFolderEntry.folder, members: activeFolderEntry.members)
                         .padding(.top, 6)
