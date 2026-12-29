@@ -9,6 +9,7 @@ struct HomeView: View {
     @ObservedObject private var gate = SourceGate.shared
     @ObservedObject private var pluginStore = PluginStore.shared
     @ObservedObject private var cmsStore = CMSStore.shared
+    @ObservedObject private var tvboxStore = TVBoxStore.shared
     @State private var source: HomeSource
     @State private var scrollSourceKey: String?
     @State private var subs: [HomeSource: HomeTab]
@@ -53,7 +54,7 @@ struct HomeView: View {
     private var indicator: CGFloat { bottomInset >= GlassTabBar.clearance ? bottomInset - GlassTabBar.clearance : bottomInset }
     private var pinned: Bool { scrolled[source] ?? false }
     private var sourceRevisionToken: String {
-        "\(gate.revision)-\(pluginStore.revision)-\(cmsStore.revision)"
+        "\(gate.revision)-\(pluginStore.revision)-\(cmsStore.revision)-\(TVBoxStore.stamp(tvboxStore.activeRepo))"
     }
 
     init() {
@@ -701,10 +702,11 @@ struct HomeView: View {
     }
 
     private enum HomeChannelBucket: String, CaseIterable {
-        case shortdrama, video, cms, builtin, other
+        case tvbox, shortdrama, video, cms, builtin, other
 
         var label: String {
             switch self {
+            case .tvbox: "TVBox 站点"
             case .shortdrama: "短剧插件"
             case .video: "长视频插件"
             case .cms: "采集站"
@@ -715,6 +717,7 @@ struct HomeView: View {
 
         var icon: String {
             switch self {
+            case .tvbox: "tv"
             case .shortdrama: "film.stack"
             case .video: "play.rectangle.fill"
             case .cms: "server.rack"
@@ -725,6 +728,7 @@ struct HomeView: View {
 
         var tint: Color {
             switch self {
+            case .tvbox: STVTheme.accentWarm
             case .shortdrama: STVTheme.accent
             case .video: Color(red: 0.35, green: 0.56, blue: 0.96)
             case .cms: STVTheme.accentWarm
@@ -735,6 +739,7 @@ struct HomeView: View {
 
         var soft: Color {
             switch self {
+            case .tvbox: STVTheme.warmSoft
             case .shortdrama: STVTheme.accentSoft
             case .video: Color(red: 0.35, green: 0.56, blue: 0.96).opacity(0.14)
             case .cms: STVTheme.warmSoft
@@ -749,6 +754,7 @@ struct HomeView: View {
         case .hongguo, .huangguo, .ai, .discoverEmpty, .channels, .manga, .novel:
             return .builtin
         case .site(let s):
+            if s.isTVBox { return .tvbox }
             if let pid = s.pluginID, let p = pluginStore.plugin(pid) {
                 switch p.manifest.type {
                 case .shortdrama: return .shortdrama

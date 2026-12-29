@@ -434,7 +434,9 @@ struct HomeFeedPage: View {
 
     var body: some View {
         if case .site(let src) = tab {
-            if let pid = src.pluginID {
+            if src.isTVBox {
+                TVBoxHomeFeed(source: src, isPrimary: isPrimary)
+            } else if let pid = src.pluginID {
                 PluginEditorialFeed(source: src, pluginID: pid, isPrimary: isPrimary)
             } else if src.cmsKey != nil {
                 DynamicSiteFeed(source: src, isPrimary: isPrimary)

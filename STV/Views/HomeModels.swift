@@ -88,6 +88,7 @@ enum HomeSource: Hashable, Identifiable {
         case .hongguo, .huangguo, .ai: return "内置"
         case .discoverEmpty, .channels, .manga, .novel: return "功能"
         case .site(let s):
+            if s.isTVBox { return "TVBox" }
             if s.pluginID != nil { return "插件" }
             if s.cmsKey != nil { return "采集站" }
             return "内置"
@@ -96,11 +97,21 @@ enum HomeSource: Hashable, Identifiable {
     var canHideFromHome: Bool { self != .discoverEmpty }
     @MainActor static var defaultAll: [HomeSource] {
         let g = SourceGate.shared
+        // 首页换源优先列出 TVBox 配置里的点播站点（等同 TVBox 的顶部站点选择器）。
+        var tvboxSites: [HomeSource] = []
+        if let repo = TVBoxStore.shared.activeRepo {
+            tvboxSites = TVBoxStore.shared.visibleSites(repo, adult: g.unlocked)
+                .map { HomeSource.site(.tvbox($0.uid)) }
+        }
         let nonTVBoxSites = g.visibleSites.filter { src in
             if let k = src.cmsKey, let s = CMSStore.site(k), s.origin == "TVBox" || s.origin.hasPrefix("TVBox") { return false }
             return true
         }
-        var list: [HomeSource] = nonTVBoxSites.isEmpty ? [.discoverEmpty] : nonTVBoxSites.map { .site($0) }
+        var list: [HomeSource] = tvboxSites
+        for s in nonTVBoxSites.map({ HomeSource.site($0) }) where !list.contains(s) {
+            list.append(s)
+        }
+        if list.isEmpty { list = [.discoverEmpty] }
         if g.showChannelsTab { list.append(.channels) }
         if g.showMangaTab { list.append(.manga) }
         return list
